@@ -7,7 +7,7 @@ export default function App() {
   const [model, setModel] = useState(null)
   const [error, setError] = useState(null)
   const [options, setOptions] = useState({
-    playTail: true, minSpeed: 0.7, maxSpeed: 0.95, exitThresholdSec: 4,
+    playTail: true, minSpeed: 0.7, maxSpeed: 0.95, exitThresholdSec: 4, waitingMode: 'pingpong'
   })
 
   const load = (text) => {
@@ -170,6 +170,29 @@ export default function App() {
                 <input type="checkbox" checked={options.playTail} onChange={(e) => setOpt('playTail', e.target.checked)} />
                 反馈后继续播节点尾段
               </label>
+              
+              <div className="flex items-center gap-2 py-1">
+                <span className="font-medium text-slate-700">等待态播放逻辑：</span>
+                <label className="flex items-center gap-1 cursor-pointer">
+                  <input 
+                    type="radio" 
+                    name="waitingMode" 
+                    checked={options.waitingMode === 'pingpong'} 
+                    onChange={() => setOpt('waitingMode', 'pingpong')} 
+                  />
+                  来回乒乓(默认)
+                </label>
+                <label className="flex items-center gap-1 cursor-pointer">
+                  <input 
+                    type="radio" 
+                    name="waitingMode" 
+                    checked={options.waitingMode === 'loop'} 
+                    onChange={() => setOpt('waitingMode', 'loop')} 
+                  />
+                  播完回头
+                </label>
+              </div>
+
               <div className="text-xs text-slate-500">
                 插等待话术：走满「等待轮次」= {model.question.等待轮次 ?? 0} 轮后插一次
                 {!model.stages.waitingPrompt && '（本节点无话术片段，不插）'}

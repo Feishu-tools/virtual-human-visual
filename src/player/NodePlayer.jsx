@@ -175,9 +175,9 @@ export default function NodePlayer({ model, options }) {
     const dur = (frames.length - 1) / 30
     waitDurRef.current = dur
     const t1 = Math.min(PING_T1, dur / 3)
-    waitStateRef.current = createWaitingMachine({ t1, t2: dur })
+    waitStateRef.current = createWaitingMachine({ t1, t2: dur, mode: options.waitingMode })
     runWaitingSegment()
-  }, [ensureIdleFrames, model, loadVideo])
+  }, [ensureIdleFrames, model, loadVideo, options.waitingMode])
 
   const playWaitingPrompt = useCallback(async () => {
     promptedRef.current = true
@@ -200,7 +200,7 @@ export default function NodePlayer({ model, options }) {
   const runWaitingSegment = useCallback(() => {
     const st = waitStateRef.current
     const { from, to } = st.segment
-    // INTRO(0→t1) 原速；LOOP 的 B/-B 段才随机降速
+    // 降速逻辑：如果是在 loop 模式下（从头播到尾），也给予降速；如果是 pingpong 模式下的来回，也给予降速。
     const getSpeed = st.phase === 'loop'
       ? makeSlowdown(from, to, options.minSpeed ?? 0.7, options.maxSpeed ?? 0.95)
       : () => 1
@@ -214,12 +214,24 @@ export default function NodePlayer({ model, options }) {
       spanSec: waitDurRef.current,           // 进度条按整段等待态计，反放时往回走
       onTick: waitTick,
       onComplete: () => {
-        // 退场由 handleSelect 立刻接管（cancel 当前段，不会走到这里）；这里只管乒乓续播
+        // 退场由 handleSelect 立刻接管（cancel 当前段，不会走到这里）；这里只管乒乓/循环续播
         const prev = waitStateRef.current
-        // 完成一次「t2→t1」的反放（且处于 loop）= 走完一轮来回
-        const roundDone = prev.phase === 'loop' && prev.segment.from === prev.t2 && prev.segment.to === prev.t1
+        
+        // 完成一轮的定义：
+        // pingpong 模式：完成一次「t2→t1」的反放（且处于 loop）
+        // loop 模式：完成一次「0→t2」的正放（且处于 loop）
+        let roundDone = false
+        if (prev.phase === 'loop') {
+          if (prev.mode === 'loop' && prev.segment.to === prev.t2) {
+            roundDone = true
+          } else if (prev.mode !== 'loop' && prev.segment.from === prev.t2 && prev.segment.to === prev.t1) {
+            roundDone = true
+          }
+        }
+
         waitStateRef.current = advance(prev, { exitRequested: false })
         if (roundDone) roundsRef.current += 1
+        
         // 用「等待轮次」控制插话术：走满 N 轮且有话术，插一次
         const waitRounds = model.question?.等待轮次 ?? 0
         if (!promptedRef.current && waitRounds > 0 && model.stages.waitingPrompt && roundsRef.current >= waitRounds) {
