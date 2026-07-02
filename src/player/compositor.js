@@ -12,7 +12,7 @@ const TARGET_FPS = 30
 export function bboxToRect(bbox, canvasW, canvasH) {
   return {
     dx: Math.round((bbox.x / 100) * canvasW),
-    dy: Math.round((bbox.y / 100) * canvasH),
+    dy: Math.round((bbox.y / 100) * canvasH) - 1,
     dw: Math.round((bbox.w / 100) * canvasW),
     dh: Math.round((bbox.h / 100) * canvasH),
   }
